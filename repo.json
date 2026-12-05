@@ -1,0 +1,21 @@
+[
+  {
+    "Author": "DemonicSiren",
+    "Name": "Retainer Price Helper",
+    "InternalName": "RetainerPriceHelper",
+    "AssemblyVersion": "1.0.0.0",
+    "Punchline": "Price suggestions, undercut alerts and sales tracking for your retainers.",
+    "Description": "Shows which of your retainer listings have been undercut, suggests prices (never below your minimum) and fills the price box for you to confirm, tracks your retainer sales, and scans your inventory for items worth selling. You always make the final click.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/DemonicSiren/RetainerPriceHelper",
+    "Tags": [ "Retainer", "Market Board", "Prices", "Sales", "Inventory" ],
+    "DalamudApiLevel": 15,
+    "LoadPriority": 0,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://github.com/DemonicSiren/RetainerPriceHelper/releases/download/v1.0.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/DemonicSiren/RetainerPriceHelper/releases/download/v1.0.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/DemonicSiren/RetainerPriceHelper/releases/download/v1.0.0.0/latest.zip",
+    "LastUpdate": 1796428800
+  }
+]

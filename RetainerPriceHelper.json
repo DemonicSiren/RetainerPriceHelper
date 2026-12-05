@@ -1,0 +1,8 @@
+{
+  "Author": "DemonicSiren",
+  "Name": "Retainer Price Helper",
+  "Punchline": "Price suggestions, undercut alerts and sales tracking for your retainers.",
+  "Description": "Shows which of your retainer listings have been undercut, suggests prices (never below your minimum) and fills the price box for you to confirm, tracks your retainer sales, and scans your inventory for items worth selling. You always make the final click.",
+  "Tags": [ "Retainer", "Market Board", "Prices", "Sales", "Inventory" ],
+  "RepoUrl": "https://github.com/DemonicSiren/RetainerPriceHelper"
+}
