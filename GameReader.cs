@@ -15,6 +15,7 @@ namespace RetainerPriceHelper;
 public static unsafe class GameReader
 {
     private const char HqGlyph = '';
+    private const int MaxCondition = 30000;
 
     private static InventoryType[] Types(params string[] names) =>
         names.Select(n => Enum.TryParse<InventoryType>(n, out var t) ? (InventoryType?)t : null)
@@ -45,7 +46,7 @@ public static unsafe class GameReader
         var im = InventoryManager.Instance();
         if (im == null) return null;
 
-        var map = new Dictionary<(uint, bool), StoredItem>();
+        var map = new Dictionary<(uint, bool, bool, bool), StoredItem>();
         var anyLoaded = false;
         foreach (var type in types)
         {
@@ -57,15 +58,25 @@ public static unsafe class GameReader
                 var slot = c->GetInventorySlot(i);
                 if (slot == null || slot->ItemId == 0) continue;
                 var hq = slot->Flags.HasFlag(InventoryItem.ItemFlags.HighQuality);
-                var key = (slot->ItemId, hq);
+                var collectable = slot->Flags.HasFlag(InventoryItem.ItemFlags.Collectable);
+                // Condition is 0-30000 for items with durability (gear, submarine/airship parts); 0 for everything else.
+                int condition = slot->Condition;
+                var pct = condition > 0 && condition < MaxCondition ? Math.Max(1, condition * 100 / MaxCondition) : 100;
+                var damaged = pct < 100;
+                var key = (slot->ItemId, hq, collectable, damaged);
                 if (map.TryGetValue(key, out var existing))
                 {
                     existing.Quantity += slot->Quantity;
                     existing.Slots++;
+                    existing.ConditionPercent = Math.Min(existing.ConditionPercent, pct);
                 }
                 else
                 {
-                    map[key] = new StoredItem { ItemId = slot->ItemId, Hq = hq, Quantity = slot->Quantity, Slots = 1 };
+                    map[key] = new StoredItem
+                    {
+                        ItemId = slot->ItemId, Hq = hq, Collectable = collectable, ConditionPercent = pct,
+                        Quantity = slot->Quantity, Slots = 1,
+                    };
                 }
             }
         }

@@ -45,6 +45,10 @@ public sealed class StoredItem
 {
     public uint ItemId { get; set; }
     public bool Hq { get; set; }
+    public bool Collectable { get; set; }
+    /// <summary>Lowest condition (0-100%) among these copies, or 100 for items without durability.</summary>
+    public int ConditionPercent { get; set; } = 100;
+    public bool Damaged => ConditionPercent < 100;
     public int Quantity { get; set; }
     /// <summary>How many separate stacks/slots this item takes up in the location.</summary>
     public int Slots { get; set; } = 1;

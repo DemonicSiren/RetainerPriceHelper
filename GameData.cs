@@ -15,7 +15,8 @@ public sealed record ItemInfo(
     bool IsGear,
     int ItemLevel,
     int EquipLevel,
-    uint Icon);
+    uint Icon,
+    string SearchCategory);
 
 /// <summary>Item names and properties from the game's own data sheets.</summary>
 public static class GameData
@@ -47,7 +48,10 @@ public static class GameData
                     row.EquipSlotCategory.RowId != 0,
                     (int)row.LevelItem.RowId,
                     (int)row.LevelEquip,
-                    (uint)row.Icon);
+                    (uint)row.Icon,
+                    row.ItemSearchCategory.RowId != 0
+                        ? row.ItemSearchCategory.ValueNullable?.Name.ExtractText() ?? string.Empty
+                        : string.Empty);
                 dict[row.RowId] = info;
                 names.TryAdd(name, row.RowId);
             }

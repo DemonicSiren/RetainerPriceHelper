@@ -31,8 +31,13 @@ public sealed class MainWindow : Window
     private Page page = Page.Listings;
 
     // What to sell
-    private List<(uint Id, bool Hq, int Qty, string Where)> sellScan = new();
+    private sealed record ScanRow(uint Id, bool Hq, int Qty, string Where);
+    private sealed record ExcludedRow(uint Id, bool Hq, bool Collectable, bool Damaged, int Qty, string Where, string Reason);
+    private List<ScanRow> sellScan = new();
+    private List<ExcludedRow> sellExcluded = new();
+    private bool scanned;
     private bool includeRetainersInScan = true;
+    private string categoryFilter = "All";
 
     // Inventory
     private string search = string.Empty;
@@ -306,56 +311,122 @@ public sealed class MainWindow : Window
         var c = plugin.CurrentCharacter();
         if (c == null) { ImGui.Text("Log in to a character first."); return; }
 
-        if (AccentButton(sellScan.Count == 0 ? "Scan my inventory" : "Scan again"))
+        if (AccentButton(scanned ? "Scan again" : "Scan my inventory"))
         {
-            sellScan = c.Locations.Values
+            var all = c.Locations.Values
                 .Where(l => l.Name is "Bags" or "Saddlebag" || (includeRetainersInScan && l.Name.StartsWith("Retainer:")))
-                .SelectMany(l => l.Items.Select(i => (i.ItemId, i.Hq, i.Quantity, l.Name)))
-                .Where(x => GameData.Item(x.ItemId) is { Marketable: true, Untradable: false } && !plugin.Config.SkipItems.Contains(x.ItemId))
+                .SelectMany(l => l.Items.Select(i => (Item: i, Where: l.Name)))
+                .Where(x => !plugin.Config.SkipItems.Contains(x.Item.ItemId))
                 .ToList();
-            plugin.Market.Request(plugin.HomeWorld, sellScan.Select(x => x.Item1), listings: 10, entries: 10);
+
+            sellScan = new();
+            sellExcluded = new();
+            foreach (var (item, where) in all)
+            {
+                var (ok, reason) = MarketRules.Check(item.ItemId, item.Collectable, item.ConditionPercent);
+                if (ok) sellScan.Add(new ScanRow(item.ItemId, item.Hq, item.Quantity, where));
+                else sellExcluded.Add(new ExcludedRow(item.ItemId, item.Hq, item.Collectable, item.Damaged, item.Quantity, where, reason));
+            }
+
+            categoryFilter = "All";
+            scanned = true;
+            plugin.Market.Request(plugin.HomeWorld, sellScan.Select(x => x.Id), listings: 10, entries: 10);
         }
 
         ImGui.SameLine();
         ImGui.Checkbox("Include retainer storage", ref includeRetainersInScan);
 
-        if (sellScan.Count == 0)
+        if (!MarketRules.UniversalisListLoaded)
+        {
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(Dim, "(checking with game data only, Universalis list not loaded yet)");
+            MarketRules.EnsureUniversalisList();
+        }
+
+        if (!scanned)
         {
             ImGui.Spacing();
-            ImGui.TextColored(Dim, "Scans your bags and saddlebag (and retainers you've opened) and looks up market prices.");
+            ImGui.TextColored(Dim, "Scans your bags and saddlebag (and retainers you've opened), checks each item is allowed on the market board, and looks up prices.");
             return;
         }
 
         var mine = plugin.MyRetainerNames();
         var rows = sellScan.Select(x =>
         {
-            var md = plugin.Market.Get(x.Item1);
-            var each = Cleanup.Estimate(md, x.Item2, mine);
-            return (x.Item1, x.Item2, x.Item3, x.Item4, Each: each, Total: (long)(each ?? 0) * x.Item3, Velocity: md?.SaleVelocity ?? 0, Loading: md == null);
+            var md = plugin.Market.Get(x.Id);
+            var each = Cleanup.Estimate(md, x.Hq, mine);
+            var category = GameData.Item(x.Id)?.SearchCategory ?? string.Empty;
+            return (Row: x, Category: category, Each: each, Total: (long)(each ?? 0) * x.Qty, Velocity: md?.SaleVelocity ?? 0, Loading: md == null);
         }).OrderByDescending(r => r.Total).ToList();
 
         var loading = rows.Count(r => r.Loading);
         Cards(
-            ("Items", rows.Count.ToString(), Accent),
+            ("Sellable items", rows.Count.ToString(), Accent),
             ("Estimated total", Gil(rows.Sum(r => r.Total)), Gold),
-            ("Fast sellers (5+/day)", rows.Count(r => r.Velocity >= 5).ToString(), Good));
+            ("Fast sellers (5+/day)", rows.Count(r => r.Velocity >= 5).ToString(), Good),
+            ("Can't be listed", sellExcluded.Count.ToString(), sellExcluded.Count > 0 ? Warn : Dim));
         if (loading > 0) ImGui.TextColored(Dim, $"Loading prices for {loading} item(s)...");
 
-        if (!BeginTable("##scan", 6, -1)) return;
+        // Category filter (e.g. Submersible Components, Furnishings)
+        var categories = rows.Select(r => r.Category).Where(x => x.Length > 0).Distinct().OrderBy(x => x).ToList();
+        ImGui.SetNextItemWidth(S(240));
+        if (ImGui.BeginCombo("Market board category", categoryFilter))
+        {
+            foreach (var cat in new[] { "All" }.Concat(categories))
+                if (ImGui.Selectable($"{cat}  ({(cat == "All" ? rows.Count : rows.Count(r => r.Category == cat))})", cat == categoryFilter))
+                    categoryFilter = cat;
+            ImGui.EndCombo();
+        }
+
+        var shown = rows.Where(r => categoryFilter == "All" || r.Category == categoryFilter).ToList();
+
+        if (sellExcluded.Count > 0 &&
+            ImGui.CollapsingHeader($"Can't be sold on the market board ({sellExcluded.Count})###excluded"))
+        {
+            ImGui.TextColored(Dim, "These were left out of the list above. Sell them to a vendor, use them, or keep them.");
+            if (BeginTable("##excluded", 4, Math.Min(S(220), S(30) * (sellExcluded.Count + 1))))
+            {
+                ImGui.TableSetupScrollFreeze(0, 1);
+                ImGui.TableSetupColumn("Item", ImGuiTableColumnFlags.WidthStretch, 2.5f);
+                ImGui.TableSetupColumn("Qty", ImGuiTableColumnFlags.WidthFixed, S(45));
+                ImGui.TableSetupColumn("Where", ImGuiTableColumnFlags.WidthStretch, 1.4f);
+                ImGui.TableSetupColumn("Why", ImGuiTableColumnFlags.WidthStretch, 2.5f);
+                ImGui.TableHeadersRow();
+                foreach (var x in sellExcluded.OrderBy(x => x.Reason).ThenBy(x => GameData.Name(x.Id)))
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn(); ItemName(x.Id, x.Hq);
+                    if (x.Collectable) { ImGui.SameLine(); Pill("collectable", Accent); }
+                    if (x.Damaged) { ImGui.SameLine(); Pill("damaged", Bad); }
+                    ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(x.Qty.ToString());
+                    ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, x.Where);
+                    ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Warn, x.Reason);
+                }
+
+                ImGui.EndTable();
+            }
+
+            ImGui.Spacing();
+        }
+
+        if (!BeginTable("##scan", 7, -1)) return;
         ImGui.TableSetupScrollFreeze(0, 1);
         ImGui.TableSetupColumn("Item", ImGuiTableColumnFlags.WidthStretch, 3f);
-        ImGui.TableSetupColumn("Where", ImGuiTableColumnFlags.WidthStretch, 1.6f);
+        ImGui.TableSetupColumn("Category", ImGuiTableColumnFlags.WidthStretch, 1.6f);
+        ImGui.TableSetupColumn("Where", ImGuiTableColumnFlags.WidthStretch, 1.4f);
         ImGui.TableSetupColumn("Qty", ImGuiTableColumnFlags.WidthFixed, S(45));
         ImGui.TableSetupColumn("Each", ImGuiTableColumnFlags.WidthFixed, S(75));
         ImGui.TableSetupColumn("Total", ImGuiTableColumnFlags.WidthFixed, S(85));
         ImGui.TableSetupColumn("Sold/day", ImGuiTableColumnFlags.WidthFixed, S(65));
         ImGui.TableHeadersRow();
-        foreach (var r in rows)
+        foreach (var r in shown)
         {
             ImGui.TableNextRow();
-            ImGui.TableNextColumn(); ItemName(r.Item1, r.Item2);
-            ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, r.Item4);
-            ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(r.Item3.ToString());
+            ImGui.TableNextColumn(); ItemName(r.Row.Id, r.Row.Hq);
+            ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, r.Category);
+            ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, r.Row.Where);
+            ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(r.Row.Qty.ToString());
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(r.Each is { } e ? $"{e:N0}" : "-");
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Gold, r.Total > 0 ? $"{r.Total:N0}" : "-");
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding();

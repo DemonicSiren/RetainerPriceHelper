@@ -56,6 +56,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Instance = this;
         Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        MarketRules.EnsureUniversalisList();
 
         mainWindow = new MainWindow(this);
         sellAssist = new SellAssistWindow(this);
@@ -206,9 +207,10 @@ public sealed class Plugin : IDalamudPlugin
 
     private static bool SameItems(List<StoredItem> a, List<StoredItem> b) =>
         a.Count == b.Count &&
-        a.OrderBy(i => i.ItemId).ThenBy(i => i.Hq)
-         .Zip(b.OrderBy(i => i.ItemId).ThenBy(i => i.Hq))
-         .All(p => p.First.ItemId == p.Second.ItemId && p.First.Hq == p.Second.Hq &&
+        a.OrderBy(i => i.ItemId).ThenBy(i => i.Hq).ThenBy(i => i.Collectable).ThenBy(i => i.ConditionPercent)
+         .Zip(b.OrderBy(i => i.ItemId).ThenBy(i => i.Hq).ThenBy(i => i.Collectable).ThenBy(i => i.ConditionPercent))
+         .All(p => p.First.ItemId == p.Second.ItemId && p.First.Hq == p.Second.Hq && p.First.Collectable == p.Second.Collectable &&
+                   p.First.ConditionPercent == p.Second.ConditionPercent &&
                    p.First.Quantity == p.Second.Quantity && p.First.Slots == p.Second.Slots);
 
     private void CaptureListings()

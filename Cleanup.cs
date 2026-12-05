@@ -23,8 +23,8 @@ public static class Cleanup
     /// <summary>Item ids that need market prices for the cleanup list.</summary>
     public static IEnumerable<uint> MarketIds(CharacterData c) =>
         c.Locations.Values.SelectMany(l => l.Items)
-            .Select(i => i.ItemId).Distinct()
-            .Where(id => GameData.Item(id) is { Marketable: true, Untradable: false });
+            .Where(MarketRules.CanSell)
+            .Select(i => i.ItemId).Distinct();
 
     public static int? Estimate(MarketData? md, bool hq, ICollection<string> mine) =>
         md == null ? null : Pricing.LowestCompetitor(md, hq, mine) ?? Pricing.RecentAverage(md, hq);
@@ -78,17 +78,20 @@ public static class Cleanup
                         result.Add(new(OldGear, id, hq, $"Item level {info.ItemLevel} in {loc}", cfg.OldGearItemLevel - info.ItemLevel));
             }
 
-            if (info.Marketable && !info.Untradable)
+            var sellable = group.Where(x => MarketRules.CanSell(x.Item)).ToList();
+            if (sellable.Count > 0)
             {
+                var sellTotal = sellable.Sum(x => x.Item.Quantity);
+                var sellPlaces = sellable.Select(x => x.Location).Distinct();
                 var each = Estimate(plugin.Market.Get(id), hq, mine);
                 if (each is { } price)
                 {
                     if (info.VendorPrice > 0 && info.VendorPrice >= price)
                         result.Add(new(VendorBetter, id, hq,
-                            $"Vendor pays {info.VendorPrice:N0} each, market about {price:N0}. You have {total:N0} in {string.Join(", ", places)}.",
-                            (long)info.VendorPrice * total));
+                            $"Vendor pays {info.VendorPrice:N0} each, market about {price:N0}. You have {sellTotal:N0} in {string.Join(", ", sellPlaces)}.",
+                            (long)info.VendorPrice * sellTotal));
 
-                    foreach (var x in group.Where(x => !IsGearSlot(x.Location)))
+                    foreach (var x in sellable.Where(x => !IsGearSlot(x.Location)))
                     {
                         var value = (long)price * x.Item.Quantity;
                         if (value >= cfg.ValuableThreshold)
