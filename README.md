@@ -8,6 +8,7 @@ A Dalamud plugin (API 15) for FFXIV that helps you price and manage your retaine
 | Where | What it does |
 |---|---|
 | **Price Helper popup** | Appears when the game's "set price" window opens. Shows current listings, recent sales and a suggested price (never below your minimum). **Fill price box** types the price in. You check it and press Confirm. |
+| **Retainers page** | Every character's retainers from **AutoRetainer**'s saved data: venture timers, gil, listing counts, plus how many listings are undercut. Read-only: it never controls AutoRetainer. |
 | **Listings tab** | Every retainer's listings, the lowest competing price, and which ones are undercut. |
 | **Undercut alerts** | Every 20 minutes (configurable) it tells you in chat which listings have been undercut. `/rph check` checks right away. |
 | **What to sell tab** | Scans your bags, saddlebag and retainers, then ranks items by market value. |

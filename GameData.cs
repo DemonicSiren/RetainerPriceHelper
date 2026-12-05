@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Lumina.Excel.Sheets;
 
 namespace RetainerPriceHelper;
@@ -13,7 +14,8 @@ public sealed record ItemInfo(
     int VendorPrice,
     bool IsGear,
     int ItemLevel,
-    int EquipLevel);
+    int EquipLevel,
+    uint Icon);
 
 /// <summary>Item names and properties from the game's own data sheets.</summary>
 public static class GameData
@@ -44,7 +46,8 @@ public static class GameData
                     (int)row.PriceLow,
                     row.EquipSlotCategory.RowId != 0,
                     (int)row.LevelItem.RowId,
-                    (int)row.LevelEquip);
+                    (int)row.LevelEquip,
+                    (uint)row.Icon);
                 dict[row.RowId] = info;
                 names.TryAdd(name, row.RowId);
             }
@@ -61,6 +64,15 @@ public static class GameData
     }
 
     public static string Name(uint id) => Item(id)?.Name ?? $"Item #{id}";
+
+    private static Dictionary<uint, string>? jobs;
+
+    public static string JobAbbr(uint jobId)
+    {
+        jobs ??= Plugin.DataManager.GetExcelSheet<ClassJob>()
+            .ToDictionary(r => r.RowId, r => r.Abbreviation.ExtractText());
+        return jobs.TryGetValue(jobId, out var a) && a.Length > 0 ? a : "-";
+    }
 
     public static uint? FindByName(string name)
     {
