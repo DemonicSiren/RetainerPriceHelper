@@ -48,7 +48,8 @@ public sealed class StoredItem
     public bool Collectable { get; set; }
     /// <summary>Lowest condition (0-100%) among these copies, or 100 for items without durability.</summary>
     public int ConditionPercent { get; set; } = 100;
-    public bool Damaged => ConditionPercent < 100;
+    /// <summary>A submersible/airship part below 100% has been used on a voyage.</summary>
+    public bool UsedPart => ConditionPercent < 100 && GameData.Item(ItemId)?.IsVehiclePart == true;
     public int Quantity { get; set; }
     /// <summary>How many separate stacks/slots this item takes up in the location.</summary>
     public int Slots { get; set; } = 1;

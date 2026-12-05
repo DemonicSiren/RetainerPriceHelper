@@ -32,7 +32,7 @@ public sealed class MainWindow : Window
 
     // What to sell
     private sealed record ScanRow(uint Id, bool Hq, int Qty, string Where);
-    private sealed record ExcludedRow(uint Id, bool Hq, bool Collectable, bool Damaged, int Qty, string Where, string Reason);
+    private sealed record ExcludedRow(uint Id, bool Hq, bool Collectable, bool UsedPart, int Qty, string Where, string Reason);
     private List<ScanRow> sellScan = new();
     private List<ExcludedRow> sellExcluded = new();
     private bool scanned;
@@ -325,7 +325,7 @@ public sealed class MainWindow : Window
             {
                 var (ok, reason) = MarketRules.Check(item.ItemId, item.Collectable, item.ConditionPercent);
                 if (ok) sellScan.Add(new ScanRow(item.ItemId, item.Hq, item.Quantity, where));
-                else sellExcluded.Add(new ExcludedRow(item.ItemId, item.Hq, item.Collectable, item.Damaged, item.Quantity, where, reason));
+                else sellExcluded.Add(new ExcludedRow(item.ItemId, item.Hq, item.Collectable, item.UsedPart, item.Quantity, where, reason));
             }
 
             categoryFilter = "All";
@@ -398,7 +398,7 @@ public sealed class MainWindow : Window
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn(); ItemName(x.Id, x.Hq);
                     if (x.Collectable) { ImGui.SameLine(); Pill("collectable", Accent); }
-                    if (x.Damaged) { ImGui.SameLine(); Pill("damaged", Bad); }
+                    if (x.UsedPart) { ImGui.SameLine(); Pill("used part", Bad); }
                     ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(x.Qty.ToString());
                     ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, x.Where);
                     ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Warn, x.Reason);
@@ -424,6 +424,14 @@ public sealed class MainWindow : Window
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn(); ItemName(r.Row.Id, r.Row.Hq);
+            if (MarketRules.OnlyIfNeverEquipped(r.Row.Id))
+            {
+                ImGui.SameLine();
+                Pill("only if never equipped", Warn);
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Sub/airship parts can't be listed once they've been equipped, even after repairs.\nThis one is at 100% condition, so it's probably unused, but check if you're not sure.");
+            }
+
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, r.Category);
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.TextColored(Dim, r.Row.Where);
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding(); ImGui.Text(r.Row.Qty.ToString());

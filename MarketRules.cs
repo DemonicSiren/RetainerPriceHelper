@@ -53,8 +53,8 @@ public static class MarketRules
         if (info.Untradable) return (false, "Untradable (can't be sold or traded to players)");
         if (!info.Marketable) return (false, "Not allowed on the market board");
         if (collectable) return (false, "Collectable version can't be listed");
-        if (conditionPercent < 100)
-            return (false, $"Damaged ({conditionPercent}% condition). The game won't list it until it's repaired to 100%.");
+        if (info.IsVehiclePart && conditionPercent < 100)
+            return (false, $"Used part ({conditionPercent}% condition). Sub/airship parts can't be listed once they've been equipped.");
         if (universalisMarketable != null && !universalisMarketable.Contains(itemId))
             return (false, "Not on the market board's list of sellable items");
         return (true, string.Empty);
@@ -62,6 +62,12 @@ public static class MarketRules
 
     public static bool CanSell(uint itemId, bool collectable = false, int conditionPercent = 100) =>
         Check(itemId, collectable, conditionPercent).CanSell;
+
+    /// <summary>
+    /// A sub/airship part at 100% condition looks new, but if it was ever equipped and then repaired
+    /// the game still won't list it. There's no marker for that in the item data, so we warn instead.
+    /// </summary>
+    public static bool OnlyIfNeverEquipped(uint itemId) => GameData.Item(itemId)?.IsVehiclePart == true;
 
     public static bool CanSell(StoredItem item) => CanSell(item.ItemId, item.Collectable, item.ConditionPercent);
 }

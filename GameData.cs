@@ -16,7 +16,8 @@ public sealed record ItemInfo(
     int ItemLevel,
     int EquipLevel,
     uint Icon,
-    string SearchCategory);
+    string SearchCategory,
+    bool IsVehiclePart);
 
 /// <summary>Item names and properties from the game's own data sheets.</summary>
 public static class GameData
@@ -51,7 +52,8 @@ public static class GameData
                     (uint)row.Icon,
                     row.ItemSearchCategory.RowId != 0
                         ? row.ItemSearchCategory.ValueNullable?.Name.ExtractText() ?? string.Empty
-                        : string.Empty);
+                        : string.Empty,
+                    IsVehiclePartCategory(row.ItemUICategory.ValueNullable?.Name.ExtractText()));
                 dict[row.RowId] = info;
                 names.TryAdd(name, row.RowId);
             }
@@ -60,6 +62,12 @@ public static class GameData
             items = dict;
         }
     }
+
+    /// <summary>Submersible and airship parts ("Submersible Hull", "Airship Bridge", ...). English client names.</summary>
+    private static bool IsVehiclePartCategory(string? uiCategory) =>
+        uiCategory != null &&
+        (uiCategory.StartsWith("Submersible", StringComparison.OrdinalIgnoreCase) ||
+         uiCategory.StartsWith("Airship", StringComparison.OrdinalIgnoreCase));
 
     public static ItemInfo? Item(uint id)
     {
